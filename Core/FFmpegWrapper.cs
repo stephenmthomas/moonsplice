@@ -181,6 +181,17 @@ namespace Moonsplice.Core
         }
 
         /// <summary>
+        /// Crop a region out of the video (requires re-encode)
+        /// </summary>
+        public async Task<bool> CropAsync(string inputPath, string outputPath, int width, int height, int x, int y)
+        {
+            var arguments = $"-y -i \"{inputPath}\" -vf \"crop={width}:{height}:{x}:{y}\" " +
+                            $"-c:v libx264 -preset fast -crf 18 -c:a copy \"{outputPath}\"";
+
+            return await RunFFmpegAsync(arguments);
+        }
+
+        /// <summary>
         /// Concatenate multiple video files into one
         /// </summary>
         public async Task<bool> ConcatenateVideosAsync(string[] inputPaths, string outputPath)

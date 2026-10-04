@@ -22,13 +22,14 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Orientation="Horizontal" Grid.Column="0">
-                <TextBlock Text="Moonsplice" Style="{StaticResource CaptionTitleStyle}"/>
+                <TextBlock Text="Moonsplice [1.4]" Style="{StaticResource CaptionTitleStyle}"/>
             </StackPanel>
 
             <StackPanel x:Name="TabSwitches" Orientation="Horizontal" Grid.Column="1">
                 <Button Content="&#xE440;" ToolTip="Slicer"    FontSize="16" Margin="24,0,0,0" Tag="0" Click="NavButton_Click"    FontFamily="{StaticResource Font.Lucide}"   Style="{StaticResource CaptionBarNavButtonActiveStyle}" />
                 <Button Content="&#xE43F;" ToolTip="Joiner"    FontSize="16" Margin="12,0,0,0" Tag="1" Click="NavButton_Click"    FontFamily="{StaticResource Font.Lucide}"   Style="{StaticResource CaptionBarNavButtonStyle}"/>
-                <Button Content="&#xE154;" ToolTip="Settings"  FontSize="16" Margin="12,0,0,0" Tag="2" Click="NavButton_Click"    FontFamily="{StaticResource Font.Lucide}"   Style="{StaticResource CaptionBarNavButtonStyle}"/>
+                <Button Content="&#xE0AB;" ToolTip="Framer"    FontSize="16" Margin="12,0,0,0" Tag="2" Click="NavButton_Click"    FontFamily="{StaticResource Font.Lucide}"   Style="{StaticResource CaptionBarNavButtonStyle}"/>
+                <Button Content="&#xE154;" ToolTip="Settings"  FontSize="16" Margin="12,0,0,0" Tag="3" Click="NavButton_Click"    FontFamily="{StaticResource Font.Lucide}"   Style="{StaticResource CaptionBarNavButtonStyle}"/>
             </StackPanel>
         </Grid>
     </topaz:CustomChromeWindow.CaptionBar>
@@ -83,6 +84,8 @@
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <Button x:Name="AddSegmentButton" Content="&#xE148;" Click="AddSegmentButton_Click" Padding="0,6,0,6" Height="36" Width="36" FontSize="24" FontFamily="{StaticResource Font.MaterialIcons}" Style="{StaticResource PrimaryButtonStyle}"  HorizontalAlignment="Stretch" Margin="0,0,3,0"/>
                                     <Button x:Name="ExportButton"     Content="&#xF090;"      Click="ExportButton_Click" Padding="0,6,0,6" Height="36" Width="36" FontSize="24" FontFamily="{StaticResource Font.MaterialIcons}" Style="{StaticResource SuccessButtonStyle}" HorizontalAlignment="Stretch" Margin="3,0,0,0"/>
+                                    <Button x:Name="NewSplice"     Content="&#xE863;"      Click="NewSplice_Click" Padding="0,6,0,6" Height="36" Width="36" FontSize="24" FontFamily="{StaticResource Font.MaterialIcons}" Style="{StaticResource DangerButtonStyle}" HorizontalAlignment="Stretch" Margin="3,0,0,0"/>
+
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -245,7 +248,93 @@
             </TabItem>
 
 
-            <!-- TAB 3: SETTINGS -->
+            <!-- TAB 3: FRAMER -->
+            <TabItem>
+                <Grid Margin="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" MinWidth="240"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- LEFT: Source Preview -->
+                    <Border Grid.Column="0" Background="{DynamicResource Theme.Brush.Surface.Dark}" BorderBrush="{DynamicResource Theme.Brush.Border.Default}" BorderThickness="1" CornerRadius="{DynamicResource Theme.Radius.Large}" Margin="0,0,3,0" AllowDrop="True" Drop="FramerPanel_Drop" DragOver="FramerPanel_DragOver">
+                        <Grid>
+                            <MediaElement x:Name="FramerPlayer" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform" ScrubbingEnabled="True" MediaOpened="FramerPlayer_MediaOpened"/>
+
+                            <TextBlock x:Name="FramerPlaceholder" Text="Drop a video here or click to browse" FontSize="18" Foreground="{DynamicResource Theme.Brush.Text.Tertiary}" HorizontalAlignment="Center" VerticalAlignment="Center" MouseDown="FramerPlaceholder_MouseDown"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- RIGHT: Crop Controls -->
+                    <Border Grid.Column="1" Background="{DynamicResource Theme.Brush.Surface.Dark}" BorderBrush="{DynamicResource Theme.Brush.Border.Default}" BorderThickness="1" CornerRadius="{DynamicResource Theme.Radius.Large}" Margin="3,0,0,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Header -->
+                            <Border Grid.Row="0" Background="{DynamicResource Theme.Brush.Surface.Base}" BorderBrush="{DynamicResource Theme.Brush.Border.Default}" BorderThickness="0,0,0,1" Padding="9,6">
+                                <TextBlock Text="Crop Region" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Theme.Brush.Text.Primary}"/>
+                            </Border>
+
+                            <!-- Fields -->
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="12">
+
+                                    <TextBlock x:Name="FramerSourceText" Text="No video loaded" FontSize="11" Foreground="{DynamicResource Theme.Brush.Text.Secondary}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Width" FontSize="11" Foreground="{DynamicResource Theme.Brush.Text.Secondary}" Margin="0,0,6,3"/>
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Text="Height" FontSize="11" Foreground="{DynamicResource Theme.Brush.Text.Secondary}" Margin="6,0,0,3"/>
+
+                                        <TextBox x:Name="FramerWidthTextBox" Grid.Row="1" Grid.Column="0" Text="720" Height="30" VerticalContentAlignment="Center" Margin="0,0,6,9" TextChanged="FramerField_TextChanged"/>
+                                        <TextBox x:Name="FramerHeightTextBox" Grid.Row="1" Grid.Column="1" Text="960" Height="30" VerticalContentAlignment="Center" Margin="6,0,0,9" TextChanged="FramerField_TextChanged"/>
+
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="X Offset" FontSize="11" Foreground="{DynamicResource Theme.Brush.Text.Secondary}" Margin="0,0,6,3"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="Y Offset" FontSize="11" Foreground="{DynamicResource Theme.Brush.Text.Secondary}" Margin="6,0,0,3"/>
+
+                                        <TextBox x:Name="FramerXTextBox" Grid.Row="3" Grid.Column="0" Text="0" Height="30" VerticalContentAlignment="Center" Margin="0,0,6,0" TextChanged="FramerField_TextChanged"/>
+                                        <TextBox x:Name="FramerYTextBox" Grid.Row="3" Grid.Column="1" Text="0" Height="30" VerticalContentAlignment="Center" Margin="6,0,0,0" TextChanged="FramerField_TextChanged"/>
+                                    </Grid>
+
+                                    <TextBlock Text="X/Y is the top-left corner of the crop box, measured from the top-left of the source frame." FontSize="9" Foreground="#707070" TextWrapping="Wrap" Margin="0,9,0,0"/>
+
+                                    <Separator Margin="0,12" Background="{DynamicResource Theme.Brush.Border.Separator}"/>
+
+                                    <Button x:Name="FramerCenterButton" Content="Center Box" Click="FramerCenter_Click" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
+                                    <Button x:Name="FramerFullButton" Content="Reset to Full Frame" Click="FramerFull_Click" Style="{StaticResource OutlineButtonStyle}" HorizontalAlignment="Stretch"/>
+
+                                    <Separator Margin="0,12" Background="{DynamicResource Theme.Brush.Border.Separator}"/>
+
+                                    <TextBlock x:Name="FramerSummaryText" Text="" FontSize="10" Foreground="{DynamicResource Theme.Brush.Text.Tertiary}" TextWrapping="Wrap"/>
+
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <!-- Footer: Export -->
+                            <Border Grid.Row="2" Background="{DynamicResource Theme.Brush.Surface.Base}" BorderBrush="{DynamicResource Theme.Brush.Border.Default}" BorderThickness="0,1,0,0" Padding="9">
+                                <Button x:Name="FramerExportButton" Content="Crop &amp; Export" Click="FramerExport_Click" Style="{StaticResource SuccessButtonStyle}" HorizontalAlignment="Stretch" Padding="0,6"/>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+
+            <!-- TAB 4: SETTINGS -->
             <TabItem>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="32" MaxWidth="700">
@@ -261,6 +350,9 @@
 
                                 <CheckBox x:Name="TopMostCheckBox" Content="Always On Top" IsChecked="True" Checked="TopMostToggle" Margin="15,6"/>
                                 <TextBlock Text="Keeps Moonsplice on top of other application windows." FontSize="9" Foreground="#707070" TextWrapping="Wrap" Margin="15,0,0,0"/>
+
+                                <CheckBox x:Name="SplashCheckBox" Content="Show Splash Screen" IsChecked="True" Checked="SplashToggle" Unchecked="SplashToggle" Margin="15,6"/>
+                                <TextBlock Text="Shows the Moonsplice logo while the application starts." FontSize="9" Foreground="#707070" TextWrapping="Wrap" Margin="15,0,0,0"/>
 
                                 <TextBlock Text="Segment Transition" FontSize="14" Foreground="{DynamicResource Theme.Brush.Text.Primary}" Margin="15,18,15,3"/>
                                 <Separator Margin="15,0" Background="{DynamicResource Theme.Brush.Border.Separator}"/>

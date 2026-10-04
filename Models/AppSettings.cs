@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -10,6 +10,7 @@ namespace Moonsplice.Models
     public class AppSettings
     {
         public bool AlwaysOnTop { get; set; } = true;
+        public bool ShowSplashScreen { get; set; } = true;
         public string FFmpegPath { get; set; } = "ffmpeg.exe";
         public string SegmentTransition { get; set; } = "None"; // "None", "Black", "Crossfade"
         public int TransitionDurationMs { get; set; } = 1000; // Default 1000ms (1 second)

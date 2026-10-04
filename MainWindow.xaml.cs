@@ -40,7 +40,7 @@ namespace Moonsplice
 
             // Load settings
             _settings = AppSettings.Load();
-            
+
 
             _ffmpeg = new FFmpegWrapper();
             _segments = new List<VideoSegment>();
@@ -53,7 +53,7 @@ namespace Moonsplice
             // Initialize range tracking
             _lastRangeMin = 0;
             _lastRangeMax = 100;
-            
+
             // Poll for RangeSlider changes (since events don't exist on the control)
             var rangeCheckTimer = new DispatcherTimer();
             rangeCheckTimer.Interval = TimeSpan.FromMilliseconds(100);
@@ -71,6 +71,7 @@ namespace Moonsplice
         {
             // Apply UI settings
             TopMostCheckBox.IsChecked = _settings.AlwaysOnTop;
+            SplashCheckBox.IsChecked = _settings.ShowSplashScreen;
             FFmpegPathTextBox.Text = _settings.FFmpegPath;
 
             this.Topmost = _settings.AlwaysOnTop;
@@ -118,6 +119,7 @@ namespace Moonsplice
                 return; // UI not fully loaded yet
 
             _settings.AlwaysOnTop = TopMostCheckBox.IsChecked.Value;
+            _settings.ShowSplashScreen = SplashCheckBox.IsChecked.Value;
             _settings.FFmpegPath = FFmpegPathTextBox.Text;
 
             // Save transition mode
@@ -184,7 +186,7 @@ namespace Moonsplice
                 {
                     await LoadVideoAsync(files[0]);
                 }
-                
+
             }
         }
 
@@ -225,7 +227,7 @@ namespace Moonsplice
                 if (_currentVideoInfo == null)
                 {
                     AllowNativeChromeMessages = true;
-                    MessageBox.Show("Could not read video information. Make sure FFmpeg is installed.", 
+                    MessageBox.Show("Could not read video information. Make sure FFmpeg is installed.",
                         "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                     AllowNativeChromeMessages = false;
                     return;
@@ -239,7 +241,7 @@ namespace Moonsplice
                     VideoPlayer.Play();
 
                 }
-                
+
                 if (VideoPlaceholder != null)
                 {
                     VideoPlaceholder.Visibility = Visibility.Collapsed;
@@ -251,9 +253,9 @@ namespace Moonsplice
                 // Setup timeline
                 TimelineSlider.Maximum = _currentVideoInfo.Duration.TotalMilliseconds;
                 TimelineSlider.RangeMax = _currentVideoInfo.Duration.TotalMilliseconds;
-                
 
-                
+
+
                 UpdateTimeDisplays();
 
                 this.Title = $"Moonsplice - {Path.GetFileName(filePath)}";
@@ -261,7 +263,7 @@ namespace Moonsplice
             catch (Exception ex)
             {
                 AllowNativeChromeMessages = true;
-                MessageBox.Show($"Error loading video: {ex.Message}", "Error", 
+                MessageBox.Show($"Error loading video: {ex.Message}", "Error",
                     MessageBoxButton.OK, MessageBoxImage.Error);
                 AllowNativeChromeMessages = false;
             }
@@ -274,10 +276,10 @@ namespace Moonsplice
             {
                 VideoPlayer.Volume = VolumeSlider.Value / 100.0;
 
-                
+
                 VideoPlayer.Position = TimeSpan.FromMilliseconds(0);
                 VideoPlayer.Pause();
-                    
+
             }
         }
 
@@ -286,8 +288,8 @@ namespace Moonsplice
             StopPlayback();
             if (VideoPlayer != null)
             {
-                VideoPlayer.Position = TimeSpan.FromMilliseconds(TimelineSlider.RangeMin);
-                SeekTo(TimeSpan.FromMilliseconds(TimelineSlider.RangeMin));
+                VideoPlayer.Position = TimeSpan.FromMilliseconds(TimelineSlider.Minimum);
+                SeekTo(TimeSpan.FromMilliseconds(TimelineSlider.Minimum));
             }
         }
 
@@ -298,6 +300,16 @@ namespace Moonsplice
         private void PlayButton_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPlayer?.Source == null) return;
+
+            // Sync to the yellow seek marker position
+            var seekMs = Math.Clamp(TimelineSlider.SeekPosition, TimelineSlider.Minimum, TimelineSlider.Maximum);
+
+            // If at or past the end, reset to start
+            if (seekMs >= TimelineSlider.Maximum)
+                seekMs = TimelineSlider.Minimum;
+
+            VideoPlayer.Position = TimeSpan.FromMilliseconds(seekMs);
+            TimelineSlider.SeekPosition = seekMs;
 
             VideoPlayer.Play();
             _isPlaying = true;
@@ -330,12 +342,12 @@ namespace Moonsplice
             if (!_isSeeking && VideoPlayer?.Source != null)
             {
                 var currentMs = VideoPlayer.Position.TotalMilliseconds;
-                
-                // Stop at range end
-                if (currentMs >= TimelineSlider.RangeMax)
+
+                // Stop at video end
+                if (currentMs >= TimelineSlider.Maximum)
                 {
                     StopPlayback();
-                    VideoPlayer.Position = TimeSpan.FromMilliseconds(TimelineSlider.RangeMax);
+                    VideoPlayer.Position = TimeSpan.FromMilliseconds(TimelineSlider.Maximum);
                     return;
                 }
 
@@ -352,11 +364,11 @@ namespace Moonsplice
         private void SkipBackButton_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPlayer?.Source == null) return;
-            
+
             var newPosition = VideoPlayer.Position - TimeSpan.FromSeconds(5);
-            if (newPosition < TimeSpan.FromMilliseconds(TimelineSlider.RangeMin))
-                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.RangeMin);
-            
+            if (newPosition < TimeSpan.FromMilliseconds(TimelineSlider.Minimum))
+                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.Minimum);
+
             VideoPlayer.Position = newPosition;
 
             SeekTo(newPosition);
@@ -365,11 +377,11 @@ namespace Moonsplice
         private void SkipForwardButton_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPlayer?.Source == null) return;
-            
+
             var newPosition = VideoPlayer.Position + TimeSpan.FromSeconds(5);
-            if (newPosition > TimeSpan.FromMilliseconds(TimelineSlider.RangeMax))
-                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.RangeMax);
-            
+            if (newPosition > TimeSpan.FromMilliseconds(TimelineSlider.Maximum))
+                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.Maximum);
+
             VideoPlayer.Position = newPosition;
 
             SeekTo(newPosition);
@@ -378,11 +390,11 @@ namespace Moonsplice
         private void FrameBackButton_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPlayer?.Source == null) return;
-            
+
             var newPosition = VideoPlayer.Position - TimeSpan.FromMilliseconds(_frameInterval);
-            if (newPosition < TimeSpan.FromMilliseconds(TimelineSlider.RangeMin))
-                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.RangeMin);
-            
+            if (newPosition < TimeSpan.FromMilliseconds(TimelineSlider.Minimum))
+                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.Minimum);
+
             VideoPlayer.Position = newPosition;
 
             SeekTo(newPosition);
@@ -391,11 +403,11 @@ namespace Moonsplice
         private void FrameForwardButton_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPlayer?.Source == null) return;
-            
+
             var newPosition = VideoPlayer.Position + TimeSpan.FromMilliseconds(_frameInterval);
-            if (newPosition > TimeSpan.FromMilliseconds(TimelineSlider.RangeMax))
-                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.RangeMax);
-            
+            if (newPosition > TimeSpan.FromMilliseconds(TimelineSlider.Maximum))
+                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.Maximum);
+
             VideoPlayer.Position = newPosition;
 
             SeekTo(newPosition);
@@ -423,7 +435,7 @@ namespace Moonsplice
             {
                 VideoPlayer.Volume = VolumeSlider.Value / 100.0;
             }
-            
+
             if (VolumeButton != null)
             {
                 VolumeButton.Content = VolumeSlider.Value > 0 ? "\uE767" : "\uE74F";
@@ -437,14 +449,14 @@ namespace Moonsplice
         private void SetStartButton_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPlayer?.Source == null) return;
-            
+
             TimelineSlider.RangeMin = VideoPlayer.Position.TotalMilliseconds;
         }
 
         private void SetEndButton_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPlayer?.Source == null) return;
-            
+
             TimelineSlider.RangeMax = VideoPlayer.Position.TotalMilliseconds;
         }
 
@@ -458,13 +470,13 @@ namespace Moonsplice
 
             if (StartTimeText != null)
                 StartTimeText.Text = FormatTime(startTime);
-            
+
             if (EndTimeText != null)
                 EndTimeText.Text = FormatTime(endTime);
-            
+
             if (DurationText != null)
                 DurationText.Text = $"Duration: {FormatTime(duration)}";
-            
+
             // Update current playback time
             if (CurrentTimeText != null && VideoPlayer?.Source != null)
             {
@@ -486,7 +498,7 @@ namespace Moonsplice
             if (_currentVideoPath == null || _currentVideoInfo == null)
             {
                 AllowNativeChromeMessages = true;
-                MessageBox.Show("Please load a video first.", "No Video", 
+                MessageBox.Show("Please load a video first.", "No Video",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 AllowNativeChromeMessages = false;
                 return;
@@ -498,7 +510,7 @@ namespace Moonsplice
             if (endTime <= startTime)
             {
                 AllowNativeChromeMessages = true;
-                MessageBox.Show("End time must be after start time.", "Invalid Range", 
+                MessageBox.Show("End time must be after start time.", "Invalid Range",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 AllowNativeChromeMessages = false;
                 return;
@@ -513,6 +525,10 @@ namespace Moonsplice
 
             _segments.Add(segment);
             AddSegmentToPanel(segment);
+
+            // Reset range markers to full video extent (keep seek marker where it is)
+            TimelineSlider.RangeMin = TimelineSlider.Minimum;
+            TimelineSlider.RangeMax = TimelineSlider.Maximum;
 
             // Generate thumbnail 
             //_ = GenerateThumbnailAsync(segment);
@@ -855,10 +871,10 @@ namespace Moonsplice
         private void DeleteSegment(VideoSegment segment)
         {
             AllowNativeChromeMessages = true;
-            var result = MessageBox.Show($"Delete segment {segment.Id}?", "Confirm Delete", 
+            var result = MessageBox.Show($"Delete segment {segment.Id}?", "Confirm Delete",
                 MessageBoxButton.YesNo, MessageBoxImage.Question);
             AllowNativeChromeMessages = false;
-            
+
             if (result == MessageBoxResult.Yes)
             {
                 _segments.Remove(segment);
@@ -869,7 +885,7 @@ namespace Moonsplice
         private void RefreshSegmentsList()
         {
             SegmentsPanel.Children.Clear();
-            
+
             // Reassign IDs
             for (int i = 0; i < _segments.Count; i++)
             {
@@ -914,7 +930,7 @@ namespace Moonsplice
 
             var currentTime = VideoPlayer.Position;
             var previousSegment = _segments.LastOrDefault(s => s.StartTime < currentTime);
-            
+
             if (previousSegment != null)
             {
                 PlaySegment(previousSegment);
@@ -927,7 +943,7 @@ namespace Moonsplice
 
             var currentTime = VideoPlayer.Position;
             var nextSegment = _segments.FirstOrDefault(s => s.StartTime > currentTime);
-            
+
             if (nextSegment != null)
             {
                 PlaySegment(nextSegment);
@@ -1195,6 +1211,12 @@ namespace Moonsplice
         }
 
 
+        private void SplashToggle(object sender, RoutedEventArgs e)
+        {
+            SaveSettings();
+        }
+
+
         private void BrowseFFmpegButton_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
@@ -1365,8 +1387,8 @@ namespace Moonsplice
         {
             if (VideoPlayer?.Source == null) return;
             var newPosition = VideoPlayer.Position - TimeSpan.FromSeconds(5);
-            if (newPosition < TimeSpan.FromMilliseconds(TimelineSlider.RangeMin))
-                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.RangeMin);
+            if (newPosition < TimeSpan.FromMilliseconds(TimelineSlider.Minimum))
+                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.Minimum);
             SeekTo(newPosition);
         }
 
@@ -1374,8 +1396,8 @@ namespace Moonsplice
         {
             if (VideoPlayer?.Source == null) return;
             var newPosition = VideoPlayer.Position + TimeSpan.FromSeconds(5);
-            if (newPosition > TimeSpan.FromMilliseconds(TimelineSlider.RangeMax))
-                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.RangeMax);
+            if (newPosition > TimeSpan.FromMilliseconds(TimelineSlider.Maximum))
+                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.Maximum);
             SeekTo(newPosition);
         }
 
@@ -1383,8 +1405,8 @@ namespace Moonsplice
         {
             if (VideoPlayer?.Source == null) return;
             var newPosition = VideoPlayer.Position - TimeSpan.FromSeconds(15);
-            if (newPosition < TimeSpan.FromMilliseconds(TimelineSlider.RangeMin))
-                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.RangeMin);
+            if (newPosition < TimeSpan.FromMilliseconds(TimelineSlider.Minimum))
+                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.Minimum);
             SeekTo(newPosition);
         }
 
@@ -1392,8 +1414,8 @@ namespace Moonsplice
         {
             if (VideoPlayer?.Source == null) return;
             var newPosition = VideoPlayer.Position + TimeSpan.FromSeconds(15);
-            if (newPosition > TimeSpan.FromMilliseconds(TimelineSlider.RangeMax))
-                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.RangeMax);
+            if (newPosition > TimeSpan.FromMilliseconds(TimelineSlider.Maximum))
+                newPosition = TimeSpan.FromMilliseconds(TimelineSlider.Maximum);
             SeekTo(newPosition);
         }
 
@@ -1935,6 +1957,266 @@ namespace Moonsplice
 
         #endregion
 
+        #region Framer Tab
+
+        private string? _framerPath;
+        private VideoInfo? _framerInfo;
+
+        private void FramerPanel_DragOver(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                e.Effects = DragDropEffects.Copy;
+            }
+            else
+            {
+                e.Effects = DragDropEffects.None;
+            }
+            e.Handled = true;
+        }
+
+        private async void FramerPanel_Drop(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                var files = (string[])e.Data.GetData(DataFormats.FileDrop);
+                if (files.Length > 0)
+                {
+                    await LoadFramerVideoAsync(files[0]);
+                }
+            }
+        }
+
+        private async void FramerPlaceholder_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Filter = "Video Files|*.mp4;*.avi;*.mkv;*.mov;*.wmv|All Files|*.*",
+                Title = "Select Video File"
+            };
+
+            AllowNativeChromeMessages = true;
+            var result = dialog.ShowDialog();
+            AllowNativeChromeMessages = false;
+
+            if (result == true)
+            {
+                await LoadFramerVideoAsync(dialog.FileName);
+            }
+        }
+
+        private async System.Threading.Tasks.Task LoadFramerVideoAsync(string filePath)
+        {
+            try
+            {
+                if (!File.Exists(filePath))
+                {
+                    AllowNativeChromeMessages = true;
+                    MessageBox.Show("File not found!", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    AllowNativeChromeMessages = false;
+                    return;
+                }
+
+                _framerInfo = await _ffmpeg.GetVideoInfoAsync(filePath);
+                if (_framerInfo == null)
+                {
+                    AllowNativeChromeMessages = true;
+                    MessageBox.Show("Could not read video information. Make sure FFmpeg is installed.",
+                        "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    AllowNativeChromeMessages = false;
+                    return;
+                }
+
+                _framerPath = filePath;
+
+                FramerPlayer.Source = new Uri(filePath);
+                FramerPlaceholder.Visibility = Visibility.Collapsed;
+
+                FramerSourceText.Text = $"{Path.GetFileName(filePath)}\n{_framerInfo.Width}×{_framerInfo.Height}";
+
+                UpdateFramerSummary();
+            }
+            catch (Exception ex)
+            {
+                AllowNativeChromeMessages = true;
+                MessageBox.Show($"Error loading video: {ex.Message}", "Error",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                AllowNativeChromeMessages = false;
+            }
+        }
+
+        private void FramerPlayer_MediaOpened(object sender, RoutedEventArgs e)
+        {
+            // Show the first frame as a still
+            FramerPlayer.Volume = 0;
+            FramerPlayer.Position = TimeSpan.Zero;
+            FramerPlayer.Pause();
+        }
+
+        private void FramerField_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            UpdateFramerSummary();
+        }
+
+        private void FramerCenter_Click(object sender, RoutedEventArgs e)
+        {
+            if (_framerInfo == null) return;
+            if (!TryGetFramerSize(out int w, out int h)) return;
+
+            FramerXTextBox.Text = Math.Max(0, (_framerInfo.Width - w) / 2).ToString();
+            FramerYTextBox.Text = Math.Max(0, (_framerInfo.Height - h) / 2).ToString();
+        }
+
+        private void FramerFull_Click(object sender, RoutedEventArgs e)
+        {
+            if (_framerInfo == null) return;
+
+            FramerWidthTextBox.Text = _framerInfo.Width.ToString();
+            FramerHeightTextBox.Text = _framerInfo.Height.ToString();
+            FramerXTextBox.Text = "0";
+            FramerYTextBox.Text = "0";
+        }
+
+        private bool TryGetFramerSize(out int width, out int height)
+        {
+            return int.TryParse(FramerWidthTextBox.Text, out width) &
+                   int.TryParse(FramerHeightTextBox.Text, out height);
+        }
+
+        private bool TryGetFramerCrop(out int width, out int height, out int x, out int y, out string? error)
+        {
+            width = height = x = y = 0;
+            error = null;
+
+            if (!int.TryParse(FramerWidthTextBox.Text, out width) ||
+                !int.TryParse(FramerHeightTextBox.Text, out height) ||
+                !int.TryParse(FramerXTextBox.Text, out x) ||
+                !int.TryParse(FramerYTextBox.Text, out y))
+            {
+                error = "All four fields must be whole numbers.";
+                return false;
+            }
+
+            if (width <= 0 || height <= 0)
+            {
+                error = "Width and height must be greater than zero.";
+                return false;
+            }
+
+            if (x < 0 || y < 0)
+            {
+                error = "X and Y cannot be negative.";
+                return false;
+            }
+
+            if (width % 2 != 0 || height % 2 != 0)
+            {
+                error = "Width and height must be even numbers (H.264 requirement).";
+                return false;
+            }
+
+            if (_framerInfo != null && (x + width > _framerInfo.Width || y + height > _framerInfo.Height))
+            {
+                error = $"Crop box extends past the source frame ({_framerInfo.Width}×{_framerInfo.Height}).";
+                return false;
+            }
+
+            return true;
+        }
+
+        private void UpdateFramerSummary()
+        {
+            if (FramerSummaryText == null) return;
+
+            if (_framerInfo == null)
+            {
+                FramerSummaryText.Text = "";
+                return;
+            }
+
+            if (TryGetFramerCrop(out int w, out int h, out int x, out int y, out string? error))
+            {
+                FramerSummaryText.Text = $"Output: {w}×{h}\nTaking x {x}–{x + w}, y {y}–{y + h} from {_framerInfo.Width}×{_framerInfo.Height}.";
+            }
+            else
+            {
+                FramerSummaryText.Text = error;
+            }
+        }
+
+        private async void FramerExport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_framerPath == null || _framerInfo == null)
+            {
+                AllowNativeChromeMessages = true;
+                MessageBox.Show("Please load a video first.", "No Video",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                AllowNativeChromeMessages = false;
+                return;
+            }
+
+            if (!TryGetFramerCrop(out int w, out int h, out int x, out int y, out string? error))
+            {
+                AllowNativeChromeMessages = true;
+                MessageBox.Show(error, "Invalid Crop", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AllowNativeChromeMessages = false;
+                return;
+            }
+
+            var dialog = new SaveFileDialog
+            {
+                Filter = "MP4 Video|*.mp4|All Files|*.*",
+                Title = "Export Cropped Video",
+                FileName = $"{Path.GetFileNameWithoutExtension(_framerPath)}_{w}x{h}.mp4"
+            };
+
+            AllowNativeChromeMessages = true;
+            var dialogResult = dialog.ShowDialog();
+            AllowNativeChromeMessages = false;
+
+            if (dialogResult != true) return;
+
+            FramerExportButton.IsEnabled = false;
+            StatusBarText.Text = "Cropping (re-encoding, this may take a while)...";
+
+            try
+            {
+                var success = await _ffmpeg.CropAsync(_framerPath, dialog.FileName, w, h, x, y);
+
+                if (success)
+                {
+                    StatusBarText.Text = "Export complete!";
+                    AllowNativeChromeMessages = true;
+                    MessageBox.Show($"Export complete!\n{dialog.FileName}", "Success",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    AllowNativeChromeMessages = false;
+                }
+                else
+                {
+                    StatusBarText.Text = "Export failed.";
+                    AllowNativeChromeMessages = true;
+                    MessageBox.Show("FFmpeg crop failed. Check the FFmpeg path in Settings.",
+                        "Export Failed", MessageBoxButton.OK, MessageBoxImage.Error);
+                    AllowNativeChromeMessages = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                StatusBarText.Text = "Export error.";
+                AllowNativeChromeMessages = true;
+                MessageBox.Show($"Export error: {ex.Message}", "Error",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                AllowNativeChromeMessages = false;
+            }
+            finally
+            {
+                FramerExportButton.IsEnabled = true;
+                StatusBarText.Text = "Ready";
+            }
+        }
+
+        #endregion
+
         private void SegmentXFade_Click(object sender, RoutedEventArgs e)
         {
             SaveSettings();
@@ -1942,7 +2224,7 @@ namespace Moonsplice
 
         private void TransitionDurationTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (_settings == null || TransitionDurationTextBox == null) return; 
+            if (_settings == null || TransitionDurationTextBox == null) return;
 
             if (int.TryParse(TransitionDurationTextBox.Text, out int duration))
             {
@@ -1951,6 +2233,38 @@ namespace Moonsplice
                 _settings.TransitionDurationMs = duration;
                 SaveSettings();
             }
+        }
+
+        private void NewSplice_Click(object sender, RoutedEventArgs e)
+        {
+            StopPlayback();
+
+            _segments.Clear();
+            SegmentsPanel.Children.Clear();
+            SegmentCountText.Text = "0 segments";
+
+            VideoPlayer.Source = null;
+            _currentVideoPath = null;
+            _currentVideoInfo = null;
+            VideoPlaceholder.Visibility = Visibility.Visible;
+            this.Title = "Moonsplice";
+
+            TimelineSlider.Minimum = 0;
+            TimelineSlider.Maximum = 100;
+            TimelineSlider.RangeMin = 0;
+            TimelineSlider.RangeMax = 100;
+            TimelineSlider.SeekPosition = 0;
+            _lastRangeMin = 0;
+            _lastRangeMax = 100;
+
+            StartTimeText.Text = "00:00:00.00";
+            EndTimeText.Text = "00:00:00.00";
+            DurationText.Text = "Duration: 00:00:00.00";
+            CurrentTimeText.Text = "00:00:00.00";
+
+            _playbackSpeed = 1.0;
+            VideoPlayer.SpeedRatio = 1.0;
+            PlaybackSpeedText.Text = "1.00×";
         }
     }
 }
